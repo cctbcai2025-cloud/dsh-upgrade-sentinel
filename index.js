@@ -1,0 +1,38 @@
+// dsh-hot-restore entry: applies the plan on every engine start (hot start), and runs the
+// docs/registry watchdog weekly while the engine is alive.
+import { runGuardian } from "./guardian.js";
+import { runWatchdog } from "./watchdog.js";
+import { readState } from "./lib.js";
+
+const name = "dsh-hot-restore";
+const inject = ["pluginManager"];
+
+async function guardianRun(pm, config, log) {
+  try { await runGuardian({ pm, config, log }); } catch (err) { log?.error?.("hot-restore: guardian run failed", err); }
+}
+
+export function apply(ctx, config) {
+  const log = ctx.logger ?? { warn() {}, info() {}, error() {} };
+  const pm = ctx.get("pluginManager");
+  const timer = setTimeout(() => {
+    void guardianRun(pm, config, log);
+  }, 10_000);
+
+  const intervalHours = config?.checkIntervalDays ? Math.max(6, Math.round((config.checkIntervalDays * 24) / 24)) : 6;
+  const checker = setInterval(() => {
+    void (async () => {
+      try {
+        const state = readState(config);
+        const last = state?.lastWatchdogAt || "1970-01-01T00:00:00Z";
+        const dueMs = (config?.checkIntervalDays ?? 7) * 86400e3;
+        if (Date.now() - new Date(last).getTime() < dueMs) return;
+        const report = await runWatchdog(config).catch((e) => ({ notes: [`watchdog failed: ${e?.message || e}`] }));
+        log.info?.(`hot-restore watchdog: target ${report.target ?? "none"}; warnings ${report.warnings?.length ?? 0}`);
+      } catch { /* timer must never throw */ }
+    })();
+  }, intervalHours * 3600e3);
+
+  return () => { clearTimeout(timer); clearInterval(checker); };
+}
+
+export { inject, name };

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Hot restore guardian",
+    "description": "Weekly DeepSeek Harness doc/release watchdog: classifies each plugin for the target version and applies a plan on every engine start - compatible plugins keep running via the compatibility layer, fully incompatible ones are disabled, conflicts are parked for analysis, and stale ones raise a warning.",
+    "detail": "docs/DETAIL.md"
+  }
+}

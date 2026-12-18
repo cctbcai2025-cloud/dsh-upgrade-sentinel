@@ -10,7 +10,7 @@ import { dirname } from "node:path";
 
 const name = "dsh-upgrade-sentinel";
 const PKG_DIR = dirname(fileURLToPath(import.meta.url));
-const inject = ["pluginManager", "llm?", "connection?", "tools?"];
+const inject = ["pluginManager"];
 
 async function guardianRun(ctx, config, log) {
   const pm = ctx.get("pluginManager");
@@ -40,7 +40,7 @@ export function apply(ctx, config) {
   const log = ctx.logger ?? { warn() {}, info() {}, error() {} };
   const updater = createSentinelUpdater(PKG_DIR, config, log);
   const disposers = [];
-  if (ctx.connection?.fetch?.register) disposers.push(ctx.connection.fetch.register(createSentinelRoute(updater)));
+  try { const conn = ctx.get('connection'); if (conn?.fetch?.register) disposers.push(conn.fetch.register(createSentinelRoute(updater))); } catch { /* no connection service on this host */ }
   const pm = ctx.get("pluginManager");
   const delayMs = Math.max(0, Number(config?.startupDelayMs ?? 10000));
   const timer = setTimeout(() => {

@@ -57,6 +57,11 @@ node watchdog-cli.mjs [--force] [--version X.Y.Z]
 
 另附一個 dsh-go 原生小插件（`local-upgrade-sentinel`），在手機 App 顯示相容性狀態條與面板，讀取同一份 `plan.json` / `state.json`。桌面版與網頁版共用本 Cordis bundle。
 
+## 三種圖形化操作介面
+
+1. **桌面/網頁設定頁**（`settings.section`）：查看本機/遠端版本、檢查更新、一鍵更新，全中文。
+2. **dsh-go 手機狀態面板**（`local-upgrade-sentinel`）：狀態條 + 面板 + 加號工具，讀取同一份 plan/state。
+3. **常駐狀態介面**：網頁對話框的輕量狀態徽標（`conversation.composer.dock`），以及 dsh-go 的回合尾注（`turn.note`）與快捷膠囊（`composer.actions`），隨時可見相容性狀態。
 ## 安全性
 
 版本豁免是風險承擔，不是修復：若執行環境 API 變了，強制版本仍可能崩潰。每一個決定與原因都能在 `plan.json` 與 `state.json` 查到。

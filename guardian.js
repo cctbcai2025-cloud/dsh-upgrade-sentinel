@@ -5,7 +5,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { dshHome, registryCandidates } from "./lib.js";
-import { ensureFreeModel } from "./autoinstall.js";
+import { ensureFreeModel } from "./lib/autoinstall.js";
 
 const INSTALL_OK = new Set(["applied", "restart-required", "overridden"]);
 const ok = (r) => r && INSTALL_OK.has(r.application);
@@ -70,10 +70,12 @@ export async function runGuardian({ ctx, pm, config, log }) {
   // Free-model integration: ensure the preferred free model is present, then narrate with it.
   let freeModel = null;
   try { freeModel = await ensureFreeModel(pm, config, log); report.freeModel = freeModel; } catch (e) { report.notes.push(`free-model check: ${e?.message || e}`); }
-  if (ctx?.llm && config?.llmNarration !== false) {
+  let llmSvc = null;
+  try { llmSvc = ctx?.get?.('llm') || ctx?.llm || null; } catch { /* no llm service */ }
+  if (llmSvc && config?.llmNarration !== false) {
     try {
       const { narrate, narrationPrompt } = await import("./llm.js");
-      const result = await narrate(ctx, narrationPrompt(report), config, log);
+      const result = await narrate({ llm: llmSvc }, narrationPrompt(report), config, log);
       if (result) { report.narration = result.text; report.narrationBy = `${result.provider}/${result.model ?? 'default'}`; log?.info?.(`upgrade-sentinel: narrated by ${report.narrationBy}`); }
     } catch (e) { report.notes.push(`narration skipped: ${e?.message || e}`); }
   }

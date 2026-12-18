@@ -71,6 +71,25 @@ window.__ModuleLoader__.load({
           );
         }
         ctx.slots.inject('settings.section', () => ctx.slots.register({ name: 'settings.section', id: 'dsh-upgrade-sentinel', order: 42, label: () => t('title') }, Page));
+        // Third UI: compact always-on status badge in the composer dock.
+        ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
+          name: 'conversation.composer.dock', id: 'dsh-sentinel-dock', order: 6,
+        }, function Dock() {
+          const [v, setV] = React.useState(null);
+          React.useEffect(() => {
+            let alive = true;
+            const refresh = () => {
+              fetch('./api/upgrade-sentinel', { credentials: 'same-origin', cache: 'no-store' })
+                .then((r) => r.ok ? r.json() : null).then((d) => { if (alive) setV(d); }).catch(() => {});
+            };
+            refresh();
+            const id = setInterval(refresh, 15000);
+            return () => { alive = false; clearInterval(id); };
+          }, []);
+          const cls = 'dus-badge ' + (v?.updateAvailable ? 'dus-new' : 'dus-ok');
+          const tip = t('local') + ' ' + (v?.localSha || '').slice(0, 7) + ' / ' + t('remote') + ' ' + (v?.remoteSha || '').slice(0, 7);
+          return h('span', { className: cls, title: tip }, t('title') + ' · ' + (v?.updateAvailable ? t('available') : t('current')));
+        }));
       },
     };
   },

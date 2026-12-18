@@ -20,6 +20,8 @@
         checkIntervalDays: 7
         # 引擎啟動後延遲多少毫秒執行修復（預設 10000 = 10 秒）
         startupDelayMs: 10000
+        # 是否自動追蹤 GitHub 新版本並更新自身（false = 只提示不自動更新）
+        autoSelfUpdate: true
 
         # ---- 免費模型自動化（決策仍由程式確定性地執行，模型只生成中文摘要）----
         # 啟動時若 our-free-model 未安裝，是否自動安裝（false = 不自動裝）

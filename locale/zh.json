@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "升級哨兵",
-    "description": "每週自動查看 DeepSeek Harness 的官方發版與升級指南，比對每個插件對新版本的相容性並產生計畫；每次啟動依計畫自動修復，並用 our-free-model / agnes 等免費模型把結果寫成流暢中文摘要。所有設定都可自行調整，另附 dsh-go 手機版狀態面板。",
+    "description": "每週自動查看 DSH 官方發版與升級指南，比對每個插件對新版本的相容性並自動修復；自動追蹤本 GitHub repo 的新版本更新自身（新舊相容、失敗回滾），並用 our-free-model / agnes 等免費模型把結果寫成流暢中文摘要。桌面/網頁設定頁可檢查與一鍵更新，dsh-go 手機有狀態條與面板，所有設定皆可自行調整。",
     "detail": "docs/DETAIL.md"
   }
 }

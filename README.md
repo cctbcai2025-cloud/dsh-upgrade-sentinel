@@ -40,6 +40,7 @@ node watchdog-cli.mjs [--force] [--version X.Y.Z]
 | `warnAfterDays` | `14` | 相容層插件久未更新多少天發出警告 |
 | `checkIntervalDays` | `7` | 引擎活著時每幾天巡看一次官方發版 |
 | `startupDelayMs` | `10000` | 啟動後延遲多少毫秒執行修復 |
+| `autoSelfUpdate` | `true` | 是否自動追蹤 GitHub 新版更新自身（失敗回滾） |
 
 ## 免費模型自動化
 
@@ -47,6 +48,11 @@ node watchdog-cli.mjs [--force] [--version X.Y.Z]
 - 修復完成後，用免費模型把結果寫成流暢中文摘要，寫入 `state.json` 的 `narration`。模型優先順序：`our-free-model` → `our-free-model-region` → `custom-agnes`；失敗自動跳下一個，全部失敗則保留結構化 report，不影響修復。
 - **決策仍由程式確定性地執行**，模型只負責潤飾文字，不會自行停用或豁免插件。可用 `llmNarration: false` 關閉。
 
+## 自動更新自身（新舊相容）
+
+- 啟動後 30 秒與每 `checkIntervalDays` 天，抓取 GitHub repo 的最新 commit；發現新版就自動 `git pull` 更新並重新載入。
+- **新舊相容**：有未提交變更時拒絕更新（不覆蓋你的修改）；pull 失敗自動回滾到原 commit。可用 `autoSelfUpdate: false` 關閉自動更新。
+- 桌面/網頁設定頁可手動「檢查更新 / 更新到最新版」，dsh-go 面板顯示目前版本狀態。
 ## dsh-go 手機版相容層
 
 另附一個 dsh-go 原生小插件（`local-upgrade-sentinel`），在手機 App 顯示相容性狀態條與面板，讀取同一份 `plan.json` / `state.json`。桌面版與網頁版共用本 Cordis bundle。

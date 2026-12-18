@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Upgrade sentinel",
-    "description": "A weekly watchdog reads the official DeepSeek Harness releases and upgrade guides, checks every installed plugin against the newest version and writes a repair plan. On every engine start the plan is applied: compatible plugins keep running through the compatibility layer, fully incompatible ones are disabled, conflicts are parked for analysis, and stale ones raise a warning. Every setting is editable in the plugin configuration.",
+    "description": "Weekly watchdog of official DSH releases; auto-repairs plugin compatibility, self-updates from its GitHub repo with rollback, narrates results via free models, and offers a web settings page plus a dsh-go status panel.",
     "detail": "docs/DETAIL.md"
   }
 }

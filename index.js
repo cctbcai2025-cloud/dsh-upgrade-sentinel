@@ -14,9 +14,10 @@ async function guardianRun(pm, config, log) {
 export function apply(ctx, config) {
   const log = ctx.logger ?? { warn() {}, info() {}, error() {} };
   const pm = ctx.get("pluginManager");
+  const delayMs = Math.max(0, Number(config?.startupDelayMs ?? 10000));
   const timer = setTimeout(() => {
     void guardianRun(pm, config, log);
-  }, 10_000);
+  }, delayMs);
 
   const intervalHours = config?.checkIntervalDays ? Math.max(6, Math.round((config.checkIntervalDays * 24) / 24)) : 6;
   const checker = setInterval(() => {

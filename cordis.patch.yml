@@ -1,4 +1,22 @@
+# 升級哨兵 — 可自行修改的設定
+# 修改後請在 Plugins / 插件管理 重新啟用本插件（或重啟引擎）讓設定生效。
 - insert:
     - id: upgrade-sentinel
       name: 'dsh-upgrade-sentinel'
-      config: {}
+      config:
+        # npm registry（查版本用）。預設 npmmirror；可改 https://registry.npmjs.org
+        registry: https://registry.npmmirror.com
+        # 狀態與計畫檔存放目錄。預設 $DSH_HOME/dsh-upgrade-sentinel
+        # stateDir: /root/.dsh/dsh-upgrade-sentinel
+        # 是否自動安裝作者發出的相容新版本（false = 只做豁免不更新）
+        autoUpdate: true
+        # 是否自動授予精確版本豁免，讓插件留在相容層繼續運作
+        autoExempt: true
+        # 每次啟動最多授予多少個豁免（安全上限，避免一次放行太多）
+        maxExemptionsPerRun: 50
+        # 插件卡在相容層且久未更新多少天就發出警告
+        warnAfterDays: 14
+        # 引擎活著時，每幾天巡看一次官方發版（預設 7 天）
+        checkIntervalDays: 7
+        # 引擎啟動後延遲多少毫秒執行修復（預設 10000 = 10 秒）
+        startupDelayMs: 10000

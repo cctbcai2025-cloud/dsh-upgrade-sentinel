@@ -43,12 +43,13 @@ export async function runGuardian({ pm, config, log }) {
         continue;
       } else if (entry.plan.startsWith("update:")) {
         const v = entry.plan.slice(7);
-        const r = await tryUpdate(pm, name, installed, v, report);
+        let r = "skipped";
+        if (config?.autoUpdate !== false) r = await tryUpdate(pm, name, installed, v, report);
         if (r === "updated") { report.actions.push({ op: "updated", pkg: name, from: installed, to: v }); continue; }
-        if (exemptLeft-- > 0 && await grantExempt(pm, name, installed, runtime, report)) { report.actions.push({ op: "exempted", pkg: name, version: installed, reason: `update ${v} failed` }); continue; }
+        if (config?.autoExempt !== false && exemptLeft-- > 0 && await grantExempt(pm, name, installed, runtime, report)) { report.actions.push({ op: "exempted", pkg: name, version: installed, reason: `update ${v} failed` }); continue; }
         report.notes.push(`${name}: update and exemption both failed; left blocked`);
       } else if (entry.plan === "exempt") {
-        if (exemptLeft-- > 0) { const r = await grantExempt(pm, name, installed, runtime, report); report.actions.push({ op: "exempted", pkg: name, version: installed, reason: entry.class }); }
+        if (config?.autoExempt !== false && exemptLeft-- > 0) { const r = await grantExempt(pm, name, installed, runtime, report); report.actions.push({ op: "exempted", pkg: name, version: installed, reason: entry.class }); }
         else report.notes.push(`${name}: exemption budget exhausted`);
       } else if (entry.plan === "disable") {
         try { const r = await pm.setBundleEnabled(name, false); if (ok(r)) { report.actions.push({ op: "disabled", pkg: name, version: installed, reason: entry.reasons?.join("; ") || "incompatible" }); } else report.notes.push(`${name}: disable reported ${r?.application}`); } catch (e) { report.notes.push(`disable ${name}: ${e?.message || e}`); }

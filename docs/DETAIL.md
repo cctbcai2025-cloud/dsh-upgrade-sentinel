@@ -1,23 +1,23 @@
-# Hot restore guardian
+# 升級哨兵 · 兩道機制
 
-Two mechanisms:
+1. **每週巡看**（`watchdog.js`）：讀取官方 DSH 發版通道（npm dist-tags 與版本號）與各階段升級指南，把每個已安裝插件對最新目標版本分類，寫入 `$DSH_HOME/dsh-upgrade-sentinel/plan.json`。這一步只讀不寫，不會改動插件。
+2. **啟動修復**（`guardian.js`）：引擎啟動約 10 秒後依計畫處理；若沒有符合當前版本的計畫，會退回舊版修復迴圈（先試更新，否則豁免）。
 
-1. **Weekly watchdog** (`watchdog.js`): reads the official DSH release channel (npm dist-tags + versions) and the per-stage upgrade guides (installed docs, upstream repo), classifies every installed profile plugin for the newest target version, and writes `$DSH_HOME/dsh-upgrade-sentinel/plan.json`. It is read-only; it never changes plugins.
-2. **Startup guardian** (`guardian.js`): about 10 s after every engine start, applies the plan. It also runs a legacy repair if no plan matches the current runtime.
+## 分類與動作
 
-## Classes and actions
+- `ok` — 相容性檢查通過，不動作。
+- `update-available` — 作者已發布相容新版，自動安裝；失敗時回復舊版。
+- `compat-layer` — 檢查未通過但沒有移除／改名的證據，授予精確版本豁免，讓插件留在相容層繼續跑。
+- `incompatible` — 靜態掃描發現引用了已移除／改名的 DSH 介面，停用該 bundle。
+- `conflict` — 兩個 bundle 宣告同一個 row id，兩者都移入相容層並記錄待分析。
+- `import-failed` — 上次啟動時插件未成功載入，下次啟動再試新版。
 
-- `ok` — gate accepts the target; no action.
-- `update-available` — author published a newer release accepting the target; it is installed (old version restored if the install fails).
-- `compat-layer` — gate rejects the target with no changed-surface evidence; exact-version exemption keeps the plugin running in the compatibility layer until an update lands.
-- `incompatible` — static import scan found imports of removed/renamed surfaces; the bundle is stopped (`setBundleEnabled(name, false)`).
-- `conflict` — two bundles declare the same row id; both are placed in the compatibility layer and recorded for analysis.
-- `import-failed` — entry was inactive at the last start; the guardian tries newer releases next boot.
+相容層或不相容插件若連續 `warnAfterDays` 天（預設 14）沒有更新，會產生警告，寫入計畫、日誌與狀態檔。
 
-When a compat-layer/incompatible plugin has no update for `warnAfterDays` (default 14), a warning is written to the plan and surfaced in the guardian log and state file.
+## 自行修改
 
-Manual trigger: `node watchdog-cli.mjs [--force] [--version X.Y.Z]` from the plugin directory (or DSH's scheduled task).
+所有參數都在 `cordis.patch.yml` 的 `config`：registry、stateDir、autoUpdate、autoExempt、maxExemptionsPerRun、warnAfterDays、checkIntervalDays、startupDelayMs。改完重新啟用或重啟引擎即生效。
 
-Config keys: `registry`, `stateDir`, `autoUpdate`, `autoExempt`, `maxExemptionsPerRun`, `warnAfterDays`, `checkIntervalDays` (default 7).
+## 安全性
 
-Exemptions are a risk acceptance, not a fix: a forced version can crash when the runtime's API changed. Every decision, with its reason, is auditable in `plan.json` and `state.json`.
+版本豁免是風險承擔，不是修復：執行環境 API 改變時，強制版本仍可能崩潰。每個決定與原因都能在 `plan.json` 與 `state.json` 查到。

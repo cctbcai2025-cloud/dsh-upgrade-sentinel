@@ -5,10 +5,11 @@ import { runWatchdog } from "./watchdog.js";
 import { readState } from "./lib.js";
 
 const name = "dsh-upgrade-sentinel";
-const inject = ["pluginManager"];
+const inject = ["pluginManager", "llm?"];
 
-async function guardianRun(pm, config, log) {
-  try { await runGuardian({ pm, config, log }); } catch (err) { log?.error?.("upgrade-sentinel: guardian run failed", err); }
+async function guardianRun(ctx, config, log) {
+  const pm = ctx.get("pluginManager");
+  try { await runGuardian({ ctx, pm, config, log }); } catch (err) { log?.error?.("upgrade-sentinel: guardian run failed", err); }
 }
 
 export function apply(ctx, config) {

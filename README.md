@@ -41,6 +41,16 @@ node watchdog-cli.mjs [--force] [--version X.Y.Z]
 | `checkIntervalDays` | `7` | 引擎活著時每幾天巡看一次官方發版 |
 | `startupDelayMs` | `10000` | 啟動後延遲多少毫秒執行修復 |
 
+## 免費模型自動化
+
+- 啟動時若 `dsh-our-free-model` 未安裝，會自動安裝（可用 `autoInstallFreeModel: false` 關閉）。
+- 修復完成後，用免費模型把結果寫成流暢中文摘要，寫入 `state.json` 的 `narration`。模型優先順序：`our-free-model` → `our-free-model-region` → `custom-agnes`；失敗自動跳下一個，全部失敗則保留結構化 report，不影響修復。
+- **決策仍由程式確定性地執行**，模型只負責潤飾文字，不會自行停用或豁免插件。可用 `llmNarration: false` 關閉。
+
+## dsh-go 手機版相容層
+
+另附一個 dsh-go 原生小插件（`local-upgrade-sentinel`），在手機 App 顯示相容性狀態條與面板，讀取同一份 `plan.json` / `state.json`。桌面版與網頁版共用本 Cordis bundle。
+
 ## 安全性
 
 版本豁免是風險承擔，不是修復：若執行環境 API 變了，強制版本仍可能崩潰。每一個決定與原因都能在 `plan.json` 與 `state.json` 查到。

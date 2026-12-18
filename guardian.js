@@ -5,11 +5,12 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { dshHome, registryCandidates } from "./lib.js";
+import { ensureFreeModel } from "./autoinstall.js";
 
 const INSTALL_OK = new Set(["applied", "restart-required", "overridden"]);
 const ok = (r) => r && INSTALL_OK.has(r.application);
 
-export async function runGuardian({ pm, config, log }) {
+export async function runGuardian({ ctx, pm, config, log }) {
   const stateDir = config?.stateDir || join(dshHome(), "dsh-upgrade-sentinel");
   const statePath = join(stateDir, "state.json");
   const report = { at: new Date().toISOString(), runtime: null, actions: [], warnings: [], notes: [] };
@@ -65,10 +66,23 @@ export async function runGuardian({ pm, config, log }) {
   }
 
   for (const w of report.warnings) log?.error?.(`upgrade-sentinel warning: ${w}`);
+
+  // Free-model integration: ensure the preferred free model is present, then narrate with it.
+  let freeModel = null;
+  try { freeModel = await ensureFreeModel(pm, config, log); report.freeModel = freeModel; } catch (e) { report.notes.push(`free-model check: ${e?.message || e}`); }
+  if (ctx?.llm && config?.llmNarration !== false) {
+    try {
+      const { narrate, narrationPrompt } = await import("./llm.js");
+      const result = await narrate(ctx, narrationPrompt(report), config, log);
+      if (result) { report.narration = result.text; report.narrationBy = `${result.provider}/${result.model ?? 'default'}`; log?.info?.(`upgrade-sentinel: narrated by ${report.narrationBy}`); }
+    } catch (e) { report.notes.push(`narration skipped: ${e?.message || e}`); }
+  }
+
   const state = {
     at: report.at, runtime, statePath,
     plugins: Object.fromEntries(profile.map((b) => [b.name, b.version])),
     actions: report.actions, warnings: report.warnings, notes: report.notes,
+    narration: report.narration || null, narrationBy: report.narrationBy || null, freeModel: freeModel || null,
     lastWatchdogAt: plan?.generatedAt || null,
   };
   try { mkdirSync(stateDir, { recursive: true }); writeFileSync(statePath, JSON.stringify(state, null, 2)); } catch (e) { report.notes.push(`state write failed: ${e?.message || e}`); }

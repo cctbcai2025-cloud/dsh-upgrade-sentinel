@@ -20,3 +20,20 @@
         checkIntervalDays: 7
         # 引擎啟動後延遲多少毫秒執行修復（預設 10000 = 10 秒）
         startupDelayMs: 10000
+
+        # ---- 免費模型自動化（決策仍由程式確定性地執行，模型只生成中文摘要）----
+        # 啟動時若 our-free-model 未安裝，是否自動安裝（false = 不自動裝）
+        autoInstallFreeModel: true
+        # 偏好的免費模型 bundle 名稱
+        preferredFreeModel: dsh-our-free-model
+        # 是否用免費模型把修復結果寫成流暢中文（false = 只存結構化 report）
+        llmNarration: true
+        # 模型優先順序：先 our-free-model，再其 region 通道，最後 agnes；失敗自動跳下一個
+        llmChain:
+          - our-free-model
+          - our-free-model-region
+          - custom-agnes
+        # 指定每個 provider 的模型 id（留空 = 自動取該 provider 的第一個模型）
+        # llmModels:
+        #   our-free-model: ''
+        #   custom-agnes: agnes-2.5-pro-alpha

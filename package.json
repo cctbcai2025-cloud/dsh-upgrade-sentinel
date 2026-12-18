@@ -8,6 +8,6 @@
   "main": "index.js",
   "repository": { "type": "git", "url": "https://github.com/REPLACE_ME/dsh-upgrade-sentinel.git" },
   "exports": { ".": "./index.js", "./locale/*.json": "./locale/*.json", "./icon": "./icon.svg" },
-  "files": ["index.js", "lib.js", "watchdog.js", "guardian.js", "watchdog-cli.mjs", "cordis.patch.yml", "dsh.plugin.json", "locale/*.json", "docs", "icon.svg", "README.md", "LICENSE"],
+  "files": ["index.js", "lib.js", "lib/llm.js", "lib/autoinstall.js", "watchdog.js", "guardian.js", "watchdog-cli.mjs", "cordis.patch.yml", "dsh.plugin.json", "locale/*.json", "docs", "icon.svg", "README.md", "LICENSE"],
   "dsh": { "bundle": { "patch": "./cordis.patch.yml" } }
 }

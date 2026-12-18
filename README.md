@@ -1,10 +1,10 @@
-# dsh-hot-restore
+# dsh-upgrade-sentinel
 
 Hot-restore guardian for DeepSeek Harness. Keeps a profile's plugin set alive across DSH upgrades instead of letting version gates silently skip plugins.
 
 ## What it does
 
-- **Weekly watchdog** — reads the official DSH release channel (npm dist-tags + versions) and the available per-stage upgrade guides, then classifies every installed profile plugin for the newest target version. The analysis is read-only and is written to `$DSH_HOME/dsh-hot-restore/plan.json`.
+- **Weekly watchdog** — reads the official DSH release channel (npm dist-tags + versions) and the available per-stage upgrade guides, then classifies every installed profile plugin for the newest target version. The analysis is read-only and is written to `$DSH_HOME/dsh-upgrade-sentinel/plan.json`.
 - **Startup guardian** — about 10 seconds after every engine start, applies the plan:
   - `ok` — no action.
   - `update-available` — installs the newer compatible release; restores the old one if the install fails.
@@ -31,7 +31,7 @@ The repo also ships a weekly scheduled task that runs this command every Sunday 
 | key | default | meaning |
 |---|---|---|
 | `registry` | npmmirror | npm registry used for release checks |
-| `stateDir` | `$DSH_HOME/dsh-hot-restore` | where `state.json` / `plan.json` live |
+| `stateDir` | `$DSH_HOME/dsh-upgrade-sentinel` | where `state.json` / `plan.json` live |
 | `autoUpdate` | true | try newer releases before exempting |
 | `autoExempt` | true | grant exact-version exemptions |
 | `maxExemptionsPerRun` | 50 | safety budget per run |

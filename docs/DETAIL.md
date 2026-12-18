@@ -2,7 +2,7 @@
 
 Two mechanisms:
 
-1. **Weekly watchdog** (`watchdog.js`): reads the official DSH release channel (npm dist-tags + versions) and the per-stage upgrade guides (installed docs, upstream repo), classifies every installed profile plugin for the newest target version, and writes `$DSH_HOME/dsh-hot-restore/plan.json`. It is read-only; it never changes plugins.
+1. **Weekly watchdog** (`watchdog.js`): reads the official DSH release channel (npm dist-tags + versions) and the per-stage upgrade guides (installed docs, upstream repo), classifies every installed profile plugin for the newest target version, and writes `$DSH_HOME/dsh-upgrade-sentinel/plan.json`. It is read-only; it never changes plugins.
 2. **Startup guardian** (`guardian.js`): about 10 s after every engine start, applies the plan. It also runs a legacy repair if no plan matches the current runtime.
 
 ## Classes and actions

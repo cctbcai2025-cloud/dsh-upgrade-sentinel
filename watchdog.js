@@ -1,4 +1,4 @@
-// dsh-hot-restore watchdog: reads the official DSH release channel and per-stage upgrade
+// dsh-upgrade-sentinel watchdog: reads the official DSH release channel and per-stage upgrade
 // guides, classifies every profile plugin for the target version, and writes plan.json.
 // Read-only with respect to the profile: no plugin mutations happen here. The guardian
 // applies the plan on the next engine start; this module also runs standalone (CLI).
@@ -122,13 +122,13 @@ export async function runWatchdog(config, { force = false, target: targetOverrid
 
   const installed = readInstalledProfilePlugins();
   const classes = [];
-  for (const [name, version] of Object.entries(installed)) { if (name === "dsh-hot-restore") continue; classes.push(classifyPlugin(name, out.target, changedTokens)); }
+  for (const [name, version] of Object.entries(installed)) { if (name === "dsh-upgrade-sentinel") continue; classes.push(classifyPlugin(name, out.target, changedTokens)); }
 
   // row-id collisions between profile plugins = plugin conflict -> compatibility layer + analysis.
   const seenRows = new Map();
   for (const [name] of Object.entries(installed)) {
     for (const id of patchRowIds(name)) {
-      if (id === "hot-restore") continue;
+      if (id === "upgrade-sentinel") continue;
       if (seenRows.has(id)) seenRows.get(id).push(name); else seenRows.set(id, [name]);
     }
   }

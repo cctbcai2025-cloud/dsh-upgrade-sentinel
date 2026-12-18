@@ -1,4 +1,4 @@
-// dsh-hot-restore guardian (startup): applies the watchdog plan to the running profile.
+// dsh-upgrade-sentinel guardian (startup): applies the watchdog plan to the running profile.
 // Classes: ok / update-available / compat-layer (exemption) / incompatible (stop use) /
 // conflict (compat layer + analysis record). Without a usable plan, falls back to the
 // legacy repair loop (try newer releases, else exempt).
@@ -10,7 +10,7 @@ const INSTALL_OK = new Set(["applied", "restart-required", "overridden"]);
 const ok = (r) => r && INSTALL_OK.has(r.application);
 
 export async function runGuardian({ pm, config, log }) {
-  const stateDir = config?.stateDir || join(dshHome(), "dsh-hot-restore");
+  const stateDir = config?.stateDir || join(dshHome(), "dsh-upgrade-sentinel");
   const statePath = join(stateDir, "state.json");
   const report = { at: new Date().toISOString(), runtime: null, actions: [], warnings: [], notes: [] };
 
@@ -63,7 +63,7 @@ export async function runGuardian({ pm, config, log }) {
     await legacyRepair(pm, profile, runtime, config, report);
   }
 
-  for (const w of report.warnings) log?.error?.(`hot-restore warning: ${w}`);
+  for (const w of report.warnings) log?.error?.(`upgrade-sentinel warning: ${w}`);
   const state = {
     at: report.at, runtime, statePath,
     plugins: Object.fromEntries(profile.map((b) => [b.name, b.version])),
@@ -71,7 +71,7 @@ export async function runGuardian({ pm, config, log }) {
     lastWatchdogAt: plan?.generatedAt || null,
   };
   try { mkdirSync(stateDir, { recursive: true }); writeFileSync(statePath, JSON.stringify(state, null, 2)); } catch (e) { report.notes.push(`state write failed: ${e?.message || e}`); }
-  log?.info?.(`hot-restore: runtime ${runtime}; ${report.actions.length} action(s) [${report.actions.map((a) => a.op).join(", ") || "none"}]; ${report.warnings.length} warning(s)`);
+  log?.info?.(`upgrade-sentinel: runtime ${runtime}; ${report.actions.length} action(s) [${report.actions.map((a) => a.op).join(", ") || "none"}]; ${report.warnings.length} warning(s)`);
   return report;
 }
 

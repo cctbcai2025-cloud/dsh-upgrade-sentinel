@@ -1,4 +1,4 @@
 - insert:
-    - id: hot-restore
-      name: 'dsh-hot-restore'
+    - id: upgrade-sentinel
+      name: 'dsh-upgrade-sentinel'
       config: {}

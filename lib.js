@@ -1,4 +1,4 @@
-// dsh-hot-restore shared helpers: mini-semver gate evaluation, registry access,
+// dsh-upgrade-sentinel shared helpers: mini-semver gate evaluation, registry access,
 // state/plan persistence, and static import scanning of installed profile plugins.
 import { mkdirSync, readFileSync, writeFileSync, existsSync, realpathSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -9,7 +9,7 @@ export const DSH_PKG = "@deepseek-ai/dsh";
 export function dshHome() { return process.env.DSH_HOME || "/root/.dsh"; }
 export function profileDir() { return process.env.DSH_PROFILE_DIR || "/root/.dsh/profiles/web"; }
 export function installRoots() { return [...new Set([process.env.DSH_INSTALL_DIR, "/opt/dsh"].filter(Boolean))]; }
-function stateDirOf(config) { return config?.stateDir || join(dshHome(), "dsh-hot-restore"); }
+function stateDirOf(config) { return config?.stateDir || join(dshHome(), "dsh-upgrade-sentinel"); }
 
 export function readState(config) {
   try { return JSON.parse(readFileSync(join(stateDirOf(config), "state.json"), "utf8")); } catch { return null; }

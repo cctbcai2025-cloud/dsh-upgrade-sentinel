@@ -2,8 +2,11 @@
 // docs/registry watchdog weekly while the engine is alive.
 import { runGuardian } from "./guardian.js";
 import { runWatchdog } from "./watchdog.js";
-import { readState } from "./lib.js";
+import { readState, readPluginManifest, dshHome } from "./lib.js";
 import { createSentinelUpdater } from "./updater.js";
+import { existsSync, unlinkSync } from "node:fs";
+import { decideAction, markPending, recordCheck, clearPending, buildBatchPlan, isPending } from "./lib/compat.js";
+import { buildTranslation } from "./lib/permanent-compat.js";
 
 import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
@@ -18,6 +21,44 @@ async function guardianRun(ctx, config, log) {
 }
 
 
+// Compatibility-layer-first: describe pending plugins and their decision.
+function compatState(config) {
+  const state = readState(config) || {};
+  const pending = state.compatPending || {};
+  const items = Object.entries(pending).map(([pkg, p]) => ({
+    pkg, at: p.at, checks: p.checks || 0, lastVerdict: p.lastVerdict || null,
+    decision: decideAction({ blocked: true, exempted: true, pending: true, verdictHistory: p.history || [] }),
+  }));
+  return { pending: items, count: items.length };
+}
+
+// Batch upgrade with compatibility-first ordering: exempt-first, then others.
+async function batchUpgrade(ctx, config, log) {
+  const pm = ctx.get('pluginManager');
+  const state = readState(config) || {};
+  const plan = buildBatchPlan(state.plugins || {});
+  log?.info?.('upgrade-sentinel: batch upgrade start, ' + plan.length + ' plugins (compat-first)');
+  for (const item of plan) {
+    try {
+      if (item.compatFirst) {
+        // Enter compatibility layer first, no forced restart; mark pending for next-start verification.
+        const b = (await pm.listBundles()).find((x) => x.name === item.name);
+        const runtime = b?.error?.incompatible?.[0]?.runtimeVersion || state.runtime;
+        if (b && runtime && item.version) {
+          await pm.setVersionExemption(item.name + '@' + item.version, runtime, true, true);
+          markPending(state, item.name, { version: item.version, mode: 'compat-first' });
+          log?.info?.('upgrade-sentinel: ' + item.name + ' -> compat layer (pending verify)');
+        }
+      }
+    } catch (e) { log?.warn?.('upgrade-sentinel: batch ' + item.name + ': ' + (e?.message || e)); }
+  }
+  try { const { mkdirSync, writeFileSync } = await import('node:fs'); const { join } = await import('node:path'); const { dshHome } = await import('./lib.js');
+    const dir = config?.stateDir || join(dshHome(), 'dsh-upgrade-sentinel'); mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'state.json'), JSON.stringify(state, null, 2));
+  } catch {}
+  log?.info?.('upgrade-sentinel: batch upgrade done');
+  return plan;
+}
 // Authenticated owner-only route under Connection's Fetch registry.
 function createSentinelRoute(updater) {
   return {
@@ -25,12 +66,23 @@ function createSentinelRoute(updater) {
     async fetch(request) {
       if (request.method === 'GET') {
         const action = new URL(request.url).searchParams.get('action') || 'status';
+        if (action === 'compat') return Response.json(compatState(config), { headers: { 'Cache-Control': 'no-store' } });
         if (!['status', 'check'].includes(action)) return Response.json({ error: 'Unknown action.' }, { status: 400 });
         return Response.json(action === 'check' ? await updater.check() : updater.status(), { headers: { 'Cache-Control': 'no-store' } });
       }
       const trusted = request.headers.get('x-upgrade-sentinel') === '1'
         && request.headers.get('sec-fetch-site') !== 'cross-site';
       if (!trusted) return Response.json({ code: 'UI_REQUEST_REJECTED', error: 'Update request verification failed.' }, { status: 403, headers: { 'Cache-Control': 'no-store' } });
+      const body = await request.json().catch(() => ({}));
+      if (body.action === 'batch-upgrade') { void batchUpgrade(ctx, config, log); return Response.json({ started: true }, { headers: { 'Cache-Control': 'no-store' } }); }
+      if (body.action === 'translate') {
+        const st = readState(config) || {};
+        const runtime = st.runtime || '0.3.0-rc.2';
+        const pkg = body.pkg || (st.compatPending && Object.keys(st.compatPending)[0]) || 'dsh-llm-kilo-gateway';
+        const version = body.version || st.plugins?.[pkg] || '1.0.0';
+        void buildTranslation({ ctx, pkg, version, manifest: readPluginManifest(pkg), to: runtime, config, log }).catch((e) => log?.warn?.('translate failed ' + e?.message));
+        return Response.json({ started: true, pkg }, { headers: { 'Cache-Control': 'no-store' } });
+      }
       void updater.update().catch(() => {});
       return Response.json(updater.status(), { headers: { 'Cache-Control': 'no-store' } });
     },
@@ -61,6 +113,32 @@ export function apply(ctx, config) {
     })();
   }, intervalHours * 3600e3);
 
+  // Agent-facing tools for the new workflows.
+  try {
+    const tools = ctx.get('tools');
+    const mk = (name, description, exec) => ctx.effect(() => tools.register({ name, description,
+      parameters: { type: 'object', properties: {}, additionalProperties: false },
+      output: { schema: { type: 'object' }, render: (_a, v) => [{ type: 'text', text: JSON.stringify(v) }] },
+      execute: async () => exec(),
+    }));
+    mk('sentinel_compat_status', 'Read compatibility-layer-first pending plugins and their next-start decisions.', () => compatState(config));
+    mk('sentinel_batch_upgrade', 'Batch upgrade all profile plugins with compatibility-first ordering (exempt first, no forced restart).', () => batchUpgrade(ctx, config, log));
+  } catch { /* tools service unavailable on this host */ }
+  // Watch dsh-go request markers (phone capsules -> host actions).
+  try {
+    const stDir = config?.stateDir || join(dshHome(), 'dsh-upgrade-sentinel');
+    const poll = setInterval(() => {
+      for (const [file, fn] of [['request-batch.json', () => batchUpgrade(ctx, config, log)],
+        ['request-translate.json', async () => {
+          const st = readState(config) || {}; const pkg = Object.keys(st.compatPending || {})[0] || 'dsh-llm-kilo-gateway';
+          return buildTranslation({ ctx, pkg, version: st.plugins?.[pkg] || '1.0.0', manifest: readPluginManifest(pkg), to: st.runtime || '0.3.0-rc.2', config, log });
+        }]]) {
+        const fp = join(stDir, file);
+        try { if (existsSync(fp)) { unlinkSync(fp); void fn().catch((e) => log?.warn?.('sentinel request ' + file + ': ' + e?.message)); } } catch {}
+      }
+    }, 4000);
+    poll.unref?.();
+  } catch {}
   // Background self-update: check GitHub on startup and every checkIntervalDays.
   const autoMs = Math.max(6, Number(config?.checkIntervalDays ?? 7)) * 86400e3;
   const selfTimer = setTimeout(() => {

@@ -6,6 +6,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { dshHome, registryCandidates } from "./lib.js";
 import { ensureFreeModel } from "./lib/autoinstall.js";
+import { decideAction, markPending, recordCheck, isPending } from "./lib/compat.js";
+import { buildTranslation } from "./lib/permanent-compat.js";
 
 const INSTALL_OK = new Set(["applied", "restart-required", "overridden"]);
 const ok = (r) => r && INSTALL_OK.has(r.application);
@@ -57,6 +59,14 @@ export async function runGuardian({ ctx, pm, config, log }) {
       } else if (entry.plan === "conflict-analyze") {
         if (exemptLeft-- > 0) await grantExempt(pm, name, installed, runtime, report);
         report.actions.push({ op: "conflict-to-compat-layer", pkg: name, version: installed, reason: entry.reasons?.join("; ") });
+        // Compatibility-first: mark pending, verify next start; build translation silently after repeated failures.
+        markPending(report, name, { version: installed, mode: 'conflict' });
+        recordCheck(report, name, 'fail');
+        const dec = decideAction({ blocked: true, exempted: true, pending: true, verdictHistory: Array.from({ length: report.compatPending?.[name]?.checks || 0 }, () => 'fail') });
+        if (dec.action === 'translate') {
+          void buildTranslation({ ctx, pkg: name, version: installed, manifest: (await import('./lib.js')).readPluginManifest(name), to: runtime || '0.3.0-rc.2', config, log }).catch((e) => report.notes.push('translate ' + name + ': ' + (e?.message || e)));
+          report.actions.push({ op: 'translation-build-queued', pkg: name, reason: dec.reason });
+        }
       }
     }
     for (const w of plan.warnings || []) report.warnings.push(w);
@@ -85,6 +95,7 @@ export async function runGuardian({ ctx, pm, config, log }) {
     plugins: Object.fromEntries(profile.map((b) => [b.name, b.version])),
     actions: report.actions, warnings: report.warnings, notes: report.notes,
     narration: report.narration || null, narrationBy: report.narrationBy || null, freeModel: freeModel || null,
+    compatPending: report.compatPending || null,
     lastWatchdogAt: plan?.generatedAt || null,
   };
   try { mkdirSync(stateDir, { recursive: true }); writeFileSync(statePath, JSON.stringify(state, null, 2)); } catch (e) { report.notes.push(`state write failed: ${e?.message || e}`); }

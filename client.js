@@ -13,6 +13,7 @@ window.__ModuleLoader__.load({
         caution: '有未提交的改动时不会自动更新，以免覆盖你的修改。更新失败会自动回滚到原版本。',
         detail: '操作详情', ready: '准备就绪', fetching: '正在抓取远端…', pulling: '正在更新…', succeeded: '更新完成，请重启 DSH 生效。', failed: '更新失败，请查看详情。', rolledBack: '已回滚到原版本。',
         error: '请求失败', rejected: '更新请求校验失败，请重新载入页面后重试。',
+        batch: '一鍵批次升級', batching: '批次升級中…', compat: '相容層狀態', translate: '永久相容層', translating: '正在新增…', compatHint: '遇更新先進相容層，下次重啟再驗證；不需立即重啟。',
       },
       en: {
         title: 'Upgrade sentinel', update: 'Update to latest', working: 'Updating…', refresh: 'Refresh',
@@ -23,6 +24,7 @@ window.__ModuleLoader__.load({
         caution: 'Uncommitted changes are never overwritten; a failed update rolls back automatically.',
         detail: 'Details', ready: 'Ready', fetching: 'Fetching remote…', pulling: 'Pulling…', succeeded: 'Updated. Restart DSH to activate.', failed: 'Update failed. See details.', rolledBack: 'Rolled back to the previous version.',
         error: 'Request failed', rejected: 'Update request verification failed. Reload and retry.',
+        batch: 'Batch upgrade', batching: 'Upgrading…', compat: 'Compat status', translate: 'Permanent compat', translating: 'Generating…', compatHint: 'Updates enter the compat layer first; verified on next start, no forced restart.',
       },
     };
     const css = `.dus{color:var(--dsw-alias-label-primary);font-size:14px;line-height:1.6;max-width:760px;padding:4px 0 24px}.dus h2{font-size:20px;font-weight:600;margin:0 0 8px}.dus p{margin:8px 0 16px}.dus-muted{color:var(--dsw-alias-label-secondary)}.dus-card{border:1px solid var(--dsw-alias-border-l1);border-radius:12px;padding:20px;margin:20px 0;background:var(--dsw-alias-bg-layer-1)}.dus-actions{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}.dus button{font:inherit;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;padding:8px 14px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);cursor:pointer}.dus button:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2)}.dus button:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:3px}.dus button:disabled{opacity:.55;cursor:wait}.dus .dus-primary{font-weight:600;border-color:var(--dsw-alias-brand-primary)}.dus pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;max-height:360px;overflow:auto;padding:12px;border-radius:8px;background:var(--dsw-alias-bg-layer-2)}.dus-badge{display:inline-block;padding:2px 10px;border-radius:12px;font-size:12px}.dus-ok{background:var(--dsw-alias-state-success-bg);color:var(--dsw-alias-state-success-primary)}.dus-new{background:var(--dsw-alias-state-warning-bg);color:var(--dsw-alias-state-warning-primary)}`;
@@ -38,10 +40,11 @@ window.__ModuleLoader__.load({
           const [busy, setBusy] = React.useState('');
           const alive = React.useRef(true);
           async function req(action) {
-            const post = action === 'update';
+            const post = action !== 'status' && action !== 'check';
             const r = await fetch('./api/upgrade-sentinel' + (action === 'check' ? '?action=check' : ''), {
               method: post ? 'POST' : 'GET', credentials: 'same-origin', cache: 'no-store',
               headers: post ? { 'x-upgrade-sentinel': '1' } : {},
+              body: post ? JSON.stringify({ action: action === 'update' ? 'update' : action }) : undefined,
             });
             if (!r.ok) { const d = await r.json().catch(() => null); if (d?.code === 'UI_REQUEST_REJECTED') throw new Error(t('rejected')); throw new Error('HTTP ' + r.status); }
             return r.json();
@@ -52,6 +55,7 @@ window.__ModuleLoader__.load({
           return h('div', { className: 'dus' },
             h('h2', null, t('title')),
             h('p', { className: 'dus-muted' }, t('subtitle')),
+            h('p', { className: 'dus-muted' }, t('compatHint')),
             h('div', { className: 'dus-card' },
               h('div', null, h('b', null, t('status') + ': '),
                 s?.updateAvailable ? h('span', { className: 'dus-badge dus-new' }, t('available')) : h('span', { className: 'dus-badge dus-ok' }, t('current'))),
@@ -63,6 +67,8 @@ window.__ModuleLoader__.load({
                 h('button', { onClick: () => load('check'), disabled: !!busy }, busy === 'check' ? t('checking') : t('check')),
                 h('button', { className: 'dus-primary', onClick: () => load('update'), disabled: !s?.updateAvailable || !!busy }, busy === 'update' ? t('working') : t('update')),
                 h('button', { onClick: () => load('status'), disabled: !!busy }, t('refresh')),
+                h('button', { onClick: () => load('batch-upgrade'), disabled: !!busy }, busy === 'batch-upgrade' ? t('batching') : t('batch')),
+                h('button', { onClick: () => load('translate'), disabled: !!busy }, busy === 'translate' ? t('translating') : t('translate')),
               ),
             ),
             h('p', null, t('notice')),

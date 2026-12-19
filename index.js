@@ -2,7 +2,7 @@
 // docs/registry watchdog weekly while the engine is alive.
 import { runGuardian } from "./guardian.js";
 import { runWatchdog } from "./watchdog.js";
-import { readState, readPluginManifest, dshHome } from "./lib.js";
+import { readState, readPluginManifest, dshHome, listCompatLayer, listTranslations } from "./lib.js";
 import { createSentinelUpdater } from "./updater.js";
 import { existsSync, unlinkSync } from "node:fs";
 import { decideAction, markPending, recordCheck, clearPending, buildBatchPlan, isPending } from "./lib/compat.js";
@@ -65,7 +65,7 @@ async function batchUpgrade(ctx, config, log) {
   return plan;
 }
 // Authenticated owner-only route under Connection's Fetch registry.
-function createSentinelRoute(updater) {
+function createSentinelRoute(updater, ctx, config, log) {
   return {
     path: '/api/upgrade-sentinel', methods: ['GET', 'POST'], requestBody: 'buffered',
     async fetch(request) {
@@ -100,7 +100,7 @@ export function apply(ctx, config) {
   const log = ctx.logger ?? { warn() {}, info() {}, error() {} };
   const updater = createSentinelUpdater(PKG_DIR, config, log);
   const disposers = [];
-  try { const conn = ctx.get('connection'); if (conn?.fetch?.register) disposers.push(conn.fetch.register(createSentinelRoute(updater))); } catch { /* no connection service on this host */ }
+  try { const conn = ctx.get('connection'); if (conn?.fetch?.register) disposers.push(conn.fetch.register(createSentinelRoute(updater, ctx, config, log))); } catch { /* no connection service on this host */ }
   const pm = ctx.get("pluginManager");
   const delayMs = Math.max(0, Number(config?.startupDelayMs ?? 10000));
   const timer = setTimeout(() => {
@@ -120,6 +120,7 @@ export function apply(ctx, config) {
       } catch { /* timer must never throw */ }
     })();
   }, intervalHours * 3600e3);
+  checker.unref?.();
 
   // Agent-facing tools for the new workflows.
   try {

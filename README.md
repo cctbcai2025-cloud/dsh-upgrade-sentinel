@@ -47,6 +47,22 @@ node watchdog-cli.mjs [--force] [--version X.Y.Z]
 - 啟動時若 `dsh-our-free-model` 未安裝，會自動安裝（可用 `autoInstallFreeModel: false` 關閉）。
 - 修復完成後，用免費模型把結果寫成流暢中文摘要，寫入 `state.json` 的 `narration`。模型優先順序：`our-free-model` → `our-free-model-region` → `custom-agnes`；失敗自動跳下一個，全部失敗則保留結構化 report，不影響修復。
 - **決策仍由程式確定性地執行**，模型只負責潤飾文字，不會自行停用或豁免插件。可用 `llmNarration: false` 關閉。
+  - `llmChain`：模型優先順序，預設 `our-free-model` → `our-free-model-region` → `custom-agnes`。
+  - `llmModels.<provider>`：指定該 provider 的模型 id（留空 = 自動取第一個）。
+  - `llmTimeoutMs`：單次請求逾時，預設 25000 ms。
+  - 適時處理 `finish` chunk：`error`/`aborted` 視為失敗並跳下一個模型；`max-tokens` 視為截斷，捨棄不完整文字；空文字同樣失敗。
+
+## 永久相容層翻譯（`lib/permanent-compat.js`）
+
+對於已停止更新、無替代插件的套件，哨兵會：
+
+1. 掃描插件實際引用的 `@deepseek-ai/*` 介面（`scanImports`）。
+2. 從官方升級指南中挑出與該插件相關的指南正文（優先 `deepseek-request-auth`，再依 `changedTokens` 與 import 重疊評分），最多 6 份、每份約 2000 字、總計約 10k 字以內。
+3. 用免費模型撰寫繁體中文轉譯分析（3–6 句，僅重述指南事實，不臆測）與 shim 草稿。
+4. **嚴格驗證**：翻譯文字 ≥ 40 字、shim 不可空、shim 不得 import 已移除的 `assertUsableApiKey`、shim 只能 import 插件實際宣告的目標介面。
+5. 驗證通過才標記 `validated`；否則為 `draft` / `needs-review`，**不自動套用**，不套用既有幻覺草稿。
+
+查看：`GET /api/upgrade-sentinel?action=compat` → `translations`；或 `sentinel_compat_status()` 工具。
 
 ## 自動更新自身（新舊相容）
 

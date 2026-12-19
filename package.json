@@ -8,7 +8,7 @@
   "main": "index.js",
   "repository": {
     "type": "git",
-    "url": "https://github.com/REPLACE_ME/dsh-upgrade-sentinel.git"
+    "url": "https://github.com/cctbcai2025-cloud/dsh-upgrade-sentinel.git"
   },
   "exports": {
     ".": "./index.js",
@@ -20,6 +20,8 @@
     "index.js",
     "lib.js",
     "lib/llm.js",
+    "lib/compat.js",
+    "lib/permanent-compat.js",
     "lib/autoinstall.js",
     "watchdog.js",
     "guardian.js",

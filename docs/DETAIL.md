@@ -18,6 +18,18 @@
 
 所有參數都在 `cordis.patch.yml` 的 `config`：registry、stateDir、autoUpdate、autoExempt、maxExemptionsPerRun、warnAfterDays、checkIntervalDays、startupDelayMs。改完重新啟用或重啟引擎即生效。
 
+## 永久相容層翻譯（`lib/permanent-compat.js`）
+
+對於已停止更新、無替代插件的套件，哨兵會：
+
+1. 掃描插件實際引用的 `@deepseek-ai/*` 介面（`scanImports`）。
+2. 從官方升級指南中挑出與該插件相關的指南正文（優先 `deepseek-request-auth`，再依 `changedTokens` 與 import 重疊評分），最多 6 份、每份約 2000 字、總計約 10k 字以內。
+3. 用免費模型撰寫繁體中文轉譯分析（3–6 句，僅重述指南事實，不臆測）與 shim 草稿。
+4. **嚴格驗證**：翻譯文字 ≥ 40 字、shim 不可空、shim 不得 import 已移除的 `assertUsableApiKey`、shim 只能 import 插件實際宣告的目標介面。
+5. 驗證通過才標記 `validated`；否則為 `draft` / `needs-review`，**不自動套用**，不套用既有幻覺草稿。
+
+查看：`GET /api/upgrade-sentinel?action=compat` → `translations`；或 `sentinel_compat_status()` 工具。
+
 ## 安全性
 
 版本豁免是風險承擔，不是修復：執行環境 API 改變時，強制版本仍可能崩潰。每個決定與原因都能在 `plan.json` 與 `state.json` 查到。

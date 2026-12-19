@@ -84,7 +84,7 @@ export async function runGuardian({ ctx, pm, config, log }) {
   try { llmSvc = ctx?.get?.('llm') || ctx?.llm || null; } catch { /* no llm service */ }
   if (llmSvc && config?.llmNarration !== false) {
     try {
-      const { narrate, narrationPrompt } = await import("./llm.js");
+      const { narrate, narrationPrompt } = await import("./lib/llm.js");
       const result = await narrate({ llm: llmSvc }, narrationPrompt(report), config, log);
       if (result) { report.narration = result.text; report.narrationBy = `${result.provider}/${result.model ?? 'default'}`; log?.info?.(`upgrade-sentinel: narrated by ${report.narrationBy}`); }
     } catch (e) { report.notes.push(`narration skipped: ${e?.message || e}`); }

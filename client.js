@@ -14,6 +14,7 @@ window.__ModuleLoader__.load({
         detail: '操作详情', ready: '准备就绪', fetching: '正在抓取远端…', pulling: '正在更新…', succeeded: '更新完成，请重启 DSH 生效。', failed: '更新失败，请查看详情。', rolledBack: '已回滚到原版本。',
         error: '请求失败', rejected: '更新请求校验失败，请重新载入页面后重试。',
         batch: '一鍵批次升級', batching: '批次升級中…', compat: '相容層狀態', translate: '永久相容層', translating: '正在新增…', compatHint: '遇更新先進相容層，下次重啟再驗證；不需立即重啟。',
+        inCompat: '使用兼容層的插件', inTrans: '已生成永久兼容層的插件', noPlugins: '無', pending: '待驗證', validated: '已驗證', draft: '待人工審核', from: '起', to: '至', guides: '指南條目',
       },
       en: {
         title: 'Upgrade sentinel', update: 'Update to latest', working: 'Updating…', refresh: 'Refresh',
@@ -25,6 +26,7 @@ window.__ModuleLoader__.load({
         detail: 'Details', ready: 'Ready', fetching: 'Fetching remote…', pulling: 'Pulling…', succeeded: 'Updated. Restart DSH to activate.', failed: 'Update failed. See details.', rolledBack: 'Rolled back to the previous version.',
         error: 'Request failed', rejected: 'Update request verification failed. Reload and retry.',
         batch: 'Batch upgrade', batching: 'Upgrading…', compat: 'Compat status', translate: 'Permanent compat', translating: 'Generating…', compatHint: 'Updates enter the compat layer first; verified on next start, no forced restart.',
+        inCompat: 'Plugins on the compat layer', inTrans: 'Plugins with a permanent translation layer', noPlugins: 'None', pending: 'pending', validated: 'validated', draft: 'needs review', from: 'from', to: 'to', guides: 'guide items',
       },
     };
     const css = `.dus{color:var(--dsw-alias-label-primary);font-size:14px;line-height:1.6;max-width:760px;padding:4px 0 24px}.dus h2{font-size:20px;font-weight:600;margin:0 0 8px}.dus p{margin:8px 0 16px}.dus-muted{color:var(--dsw-alias-label-secondary)}.dus-card{border:1px solid var(--dsw-alias-border-l1);border-radius:12px;padding:20px;margin:20px 0;background:var(--dsw-alias-bg-layer-1)}.dus-actions{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}.dus button{font:inherit;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;padding:8px 14px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);cursor:pointer}.dus button:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2)}.dus button:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:3px}.dus button:disabled{opacity:.55;cursor:wait}.dus .dus-primary{font-weight:600;border-color:var(--dsw-alias-brand-primary)}.dus pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;max-height:360px;overflow:auto;padding:12px;border-radius:8px;background:var(--dsw-alias-bg-layer-2)}.dus-badge{display:inline-block;padding:2px 10px;border-radius:12px;font-size:12px}.dus-ok{background:var(--dsw-alias-state-success-bg);color:var(--dsw-alias-state-success-primary)}.dus-new{background:var(--dsw-alias-state-warning-bg);color:var(--dsw-alias-state-warning-primary)}`;
@@ -73,6 +75,14 @@ window.__ModuleLoader__.load({
             ),
             h('p', null, t('notice')),
             h('p', { className: 'dus-muted' }, t('caution')),
+            h('div', { className: 'dus-card' },
+              h('b', null, t('inCompat') + '（' + (s?.compat?.length || 0) + '）'),
+              (s?.compat?.length ? (s.compat).map((p) => h('div', { key: p.pkg }, p.pkg + ' @ ' + (p.version || '?') + (p.pending ? ' · ' + t('pending') + ' ' + p.checks : '') + (p.runtime?.length ? ' · DSH ' + p.runtime.join('/') : ''))) : h('div', { className: 'dus-muted' }, t('noPlugins'))),
+            ),
+            h('div', { className: 'dus-card' },
+              h('b', null, t('inTrans') + '（' + (s?.translations?.length || 0) + '）'),
+              (s?.translations?.length ? (s.translations).map((p) => h('div', { key: p.pkg }, p.pkg + ' · ' + (p.validated ? t('validated') : t('draft')) + ' · ' + t('from') + ' ' + (p.from || '最早') + ' ' + t('to') + ' ' + p.to + ' · ' + p.guides + ' ' + t('guides'))) : h('div', { className: 'dus-muted' }, t('noPlugins'))),
+            ),
             h('details', null, h('summary', null, t('detail')), h('pre', null, JSON.stringify(s || {}, null, 2))),
           );
         }

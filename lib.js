@@ -211,3 +211,44 @@ export function patchRowIds(pkgName) {
   try { text = readFileSync(join(root, patchRel), "utf8"); } catch { return []; }
   return [...text.matchAll(/\bid:\s*['"]?([\w.@/-]+)['"]/g)].map((m) => m[1]);
 }
+// List plugins currently running under the compatibility layer (version exemption).
+export function listCompatLayer(config) {
+  const state = readState(config) || {};
+  const pending = Object.keys(state.compatPending || {});
+  let exemptions = {};
+  try {
+    const cpath = config?.compatibilityPath || join(dshHome(), "profiles", "web", "compatibility.json");
+    if (existsSync(cpath)) exemptions = JSON.parse(readFileSync(cpath, "utf8"));
+  } catch {}
+  const map = new Map();
+  // Exemption keys are 'pkg@version'.
+  for (const [full, versions] of Object.entries(exemptions)) {
+    const at = full.lastIndexOf('@');
+    const pkg = at > 0 ? full.slice(0, at) : full;
+    const ver = at > 0 ? full.slice(at + 1) : null;
+    const cur = map.get(pkg) || { pkg, version: state.plugins?.[pkg] || ver, pending: pending.includes(pkg),
+      checks: state.compatPending?.[pkg]?.checks || 0, lastVerdict: state.compatPending?.[pkg]?.lastVerdict || null, runtime: [] };
+    cur.runtime = cur.runtime.concat(versions || []);
+    map.set(pkg, cur);
+  }
+  // Add pending-only packages that are not yet in the exemption store.
+  for (const pkg of pending) if (!map.has(pkg)) map.set(pkg, { pkg, version: state.plugins?.[pkg] || null, pending: true,
+    checks: state.compatPending?.[pkg]?.checks || 0, lastVerdict: state.compatPending?.[pkg]?.lastVerdict || null, runtime: [] });
+  return [...map.values()];
+}
+
+export function listTranslations(config) {
+  const dir = join(config?.stateDir || join(dshHome(), "dsh-upgrade-sentinel"), "translations");
+  if (!existsSync(dir)) return [];
+  const out = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const tpath = join(dir, entry.name, "translation.json");
+    try {
+      const d = JSON.parse(readFileSync(tpath, "utf8"));
+      out.push({ pkg: entry.name, status: d.status, from: d.from, to: d.to,
+        guides: d.guides?.length || 0, at: d.at, validated: d.validation?.ok === true });
+    } catch {}
+  }
+  return out;
+}

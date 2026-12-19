@@ -29,10 +29,15 @@ function compatState(config) {
     pkg, at: p.at, checks: p.checks || 0, lastVerdict: p.lastVerdict || null,
     decision: decideAction({ blocked: true, exempted: true, pending: true, verdictHistory: p.history || [] }),
   }));
-  return { pending: items, count: items.length };
+  return {
+    pending: items,
+    count: items.length,
+    // Plugins currently running under the compatibility layer (version exemption).
+    compat: listCompatLayer(config),
+    // Plugins with a generated permanent translation compatibility layer.
+    translations: listTranslations(config),
+  };
 }
-
-// Batch upgrade with compatibility-first ordering: exempt-first, then others.
 async function batchUpgrade(ctx, config, log) {
   const pm = ctx.get('pluginManager');
   const state = readState(config) || {};
@@ -68,7 +73,10 @@ function createSentinelRoute(updater) {
         const action = new URL(request.url).searchParams.get('action') || 'status';
         if (action === 'compat') return Response.json(compatState(config), { headers: { 'Cache-Control': 'no-store' } });
         if (!['status', 'check'].includes(action)) return Response.json({ error: 'Unknown action.' }, { status: 400 });
-        return Response.json(action === 'check' ? await updater.check() : updater.status(), { headers: { 'Cache-Control': 'no-store' } });
+                if (action === 'check') return Response.json(await updater.check(), { headers: { 'Cache-Control': 'no-store' } });
+        const status = updater.status();
+        Object.assign(status, compatState(config));
+        return Response.json(status, { headers: { 'Cache-Control': 'no-store' } });
       }
       const trusted = request.headers.get('x-upgrade-sentinel') === '1'
         && request.headers.get('sec-fetch-site') !== 'cross-site';
@@ -121,7 +129,7 @@ export function apply(ctx, config) {
       output: { schema: { type: 'object' }, render: (_a, v) => [{ type: 'text', text: JSON.stringify(v) }] },
       execute: async () => exec(),
     }));
-    mk('sentinel_compat_status', 'Read compatibility-layer-first pending plugins and their next-start decisions.', () => compatState(config));
+    mk('sentinel_compat_status', 'List plugins in the compatibility layer and with a permanent translation layer, plus pending verification decisions.', () => compatState(config));
     mk('sentinel_batch_upgrade', 'Batch upgrade all profile plugins with compatibility-first ordering (exempt first, no forced restart).', () => batchUpgrade(ctx, config, log));
   } catch { /* tools service unavailable on this host */ }
   // Watch dsh-go request markers (phone capsules -> host actions).

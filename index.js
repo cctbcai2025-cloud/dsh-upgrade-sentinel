@@ -9,7 +9,7 @@ import { decideAction, markPending, recordCheck, clearPending, buildBatchPlan, i
 import { buildTranslation } from "./lib/permanent-compat.js";
 
 import { fileURLToPath } from "node:url";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 
 const name = "dsh-upgrade-sentinel";
 const PKG_DIR = dirname(fileURLToPath(import.meta.url));

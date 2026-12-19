@@ -77,7 +77,7 @@ window.__ModuleLoader__.load({
             h('p', { className: 'dus-muted' }, t('caution')),
             h('div', { className: 'dus-card' },
               h('b', null, t('inCompat') + '（' + (s?.compat?.length || 0) + '）'),
-              (s?.compat?.length ? (s.compat).map((p) => h('div', { key: p.pkg }, p.pkg + ' @ ' + (p.version || '?') + (p.pending ? ' · ' + t('pending') + ' ' + p.checks : '') + (p.runtime?.length ? ' · DSH ' + p.runtime.join('/') : ''))) : h('div', { className: 'dus-muted' }, t('noPlugins'))),
+              (s?.compat?.length ? (s.compat).map((p) => h('div', { key: p.pkg }, p.pkg + ' @ ' + (p.version || '?') + (p.compatOnly ? '（僅相容層）' : '') + (p.pending ? ' · ' + t('pending') + ' ' + p.checks : '') + (p.runtime?.length ? ' · DSH ' + p.runtime.join('/') : ''))) : h('div', { className: 'dus-muted' }, t('noPlugins'))),
             ),
             h('div', { className: 'dus-card' },
               h('b', null, t('inTrans') + '（' + (s?.translations?.length || 0) + '）'),

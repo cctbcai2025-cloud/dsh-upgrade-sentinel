@@ -226,14 +226,34 @@ export function listCompatLayer(config) {
     const at = full.lastIndexOf('@');
     const pkg = at > 0 ? full.slice(0, at) : full;
     const ver = at > 0 ? full.slice(at + 1) : null;
-    const cur = map.get(pkg) || { pkg, version: state.plugins?.[pkg] || ver, pending: pending.includes(pkg),
-      checks: state.compatPending?.[pkg]?.checks || 0, lastVerdict: state.compatPending?.[pkg]?.lastVerdict || null, runtime: [] };
+    const installedVer = state.plugins?.[pkg] || null;
+    const cur = map.get(pkg) || {
+      pkg,
+      version: installedVer || ver,
+      pending: pending.includes(pkg),
+      checks: state.compatPending?.[pkg]?.checks || 0,
+      lastVerdict: state.compatPending?.[pkg]?.lastVerdict || null,
+      runtime: [],
+      compatOnly: !installedVer,
+    };
     cur.runtime = cur.runtime.concat(versions || []);
+    if (installedVer) { cur.version = installedVer; cur.compatOnly = false; }
+    else if (ver && !cur.version) cur.version = ver;
     map.set(pkg, cur);
   }
   // Add pending-only packages that are not yet in the exemption store.
-  for (const pkg of pending) if (!map.has(pkg)) map.set(pkg, { pkg, version: state.plugins?.[pkg] || null, pending: true,
-    checks: state.compatPending?.[pkg]?.checks || 0, lastVerdict: state.compatPending?.[pkg]?.lastVerdict || null, runtime: [] });
+  for (const pkg of pending) {
+    if (map.has(pkg)) continue;
+    map.set(pkg, {
+      pkg,
+      version: state.plugins?.[pkg] || null,
+      pending: true,
+      checks: state.compatPending?.[pkg]?.checks || 0,
+      lastVerdict: state.compatPending?.[pkg]?.lastVerdict || null,
+      runtime: [],
+      compatOnly: !state.plugins?.[pkg],
+    });
+  }
   return [...map.values()];
 }
 

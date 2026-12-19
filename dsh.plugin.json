@@ -2,7 +2,7 @@
   "name": "dsh-upgrade-sentinel",
   "description": "每週自動查看 DSH 官方發版與升級指南分析插件相容性並熱修復；自動追蹤本 GitHub repo 的新版本並更新自身（新舊相容、失敗回滾）；用 our-free-model / agnes 等免費模型生成中文摘要。桌面/網頁有設定頁，dsh-go 手機有狀態面板，所有設定皆可自行調整。",
   "description_en": "Weekly watchdog of official DSH releases and upgrade guides; per-start hot repair: update, compatibility layer, disable incompatible, analyze conflicts, warn on stale. All settings are editable.",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "entry": {
     "name": "dsh-upgrade-sentinel",
     "inject": [

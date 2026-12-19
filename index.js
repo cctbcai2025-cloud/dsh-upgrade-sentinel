@@ -100,7 +100,13 @@ export function apply(ctx, config) {
   const log = ctx.logger ?? { warn() {}, info() {}, error() {} };
   const updater = createSentinelUpdater(PKG_DIR, config, log);
   const disposers = [];
-  try { const conn = ctx.get('connection'); if (conn?.fetch?.register) disposers.push(conn.fetch.register(createSentinelRoute(updater, ctx, config, log))); } catch { /* no connection service on this host */ }
+  // Register lazily: apply() runs before Connection exists, and ctx.get('connection') is undefined there.
+  try {
+    ctx.inject(['connection'], (scope) => {
+      const conn = scope.connection;
+      if (conn?.fetch?.register) scope.effect(() => conn.fetch.register(createSentinelRoute(updater, ctx, config, log)), 'upgrade-sentinel: /api/upgrade-sentinel');
+    });
+  } catch (e) { log?.warn?.('upgrade-sentinel: connection unavailable — ' + (e?.message || e)); }
   const pm = ctx.get("pluginManager");
   const delayMs = Math.max(0, Number(config?.startupDelayMs ?? 10000));
   const timer = setTimeout(() => {

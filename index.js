@@ -3,7 +3,7 @@
 import { runGuardian, applyPlan } from "./guardian.js";
 import { runWatchdog } from "./watchdog.js";
 import { readState, readPluginManifest, dshHome, listCompatLayer, listTranslations } from "./lib.js";
-import { createSentinelUpdater } from "./updater.js";
+import { createSentinelUpdater, createCompanionUpdater } from "./updater.js";
 import { existsSync, unlinkSync } from "node:fs";
 import { decideAction, markPending, recordCheck, clearPending, buildBatchPlan, isPending } from "./lib/compat.js";
 import { buildTranslation } from "./lib/permanent-compat.js";
@@ -65,7 +65,7 @@ async function batchUpgrade(ctx, config, log) {
   return plan;
 }
 // Authenticated owner-only route under Connection's Fetch registry.
-function createSentinelRoute(updater, ctx, config, log) {
+function createSentinelRoute(updater, companion, ctx, config, log) {
   return {
     path: '/api/upgrade-sentinel', methods: ['GET', 'POST'], requestBody: 'buffered',
     async fetch(request) {
@@ -75,6 +75,7 @@ function createSentinelRoute(updater, ctx, config, log) {
         if (!['status', 'check'].includes(action)) return Response.json({ error: 'Unknown action.' }, { status: 400 });
                 if (action === 'check') return Response.json(await updater.check(), { headers: { 'Cache-Control': 'no-store' } });
         const status = updater.status();
+        status.companion = companion ? companion.status() : null;
         Object.assign(status, compatState(config));
         return Response.json(status, { headers: { 'Cache-Control': 'no-store' } });
       }
@@ -116,7 +117,7 @@ function createSentinelRoute(updater, ctx, config, log) {
         void buildTranslation({ ctx, pkg, version, manifest: readPluginManifest(pkg), to: runtime, config, log }).catch((e) => log?.warn?.('translate failed ' + e?.message));
         return Response.json({ started: true, pkg }, { headers: { 'Cache-Control': 'no-store' } });
       }
-      void updater.update().catch(() => {});
+      for (const u of [updater, companion].filter(Boolean)) void u.update().catch(() => {});
       return Response.json(updater.status(), { headers: { 'Cache-Control': 'no-store' } });
     },
   };
@@ -124,12 +125,13 @@ function createSentinelRoute(updater, ctx, config, log) {
 export function apply(ctx, config) {
   const log = ctx.logger ?? { warn() {}, info() {}, error() {} };
   const updater = createSentinelUpdater(PKG_DIR, config, log);
+  const companion = createCompanionUpdater(config, log); // dsh-go native companion; null when its checkout is absent
   const disposers = [];
   // Register lazily: apply() runs before Connection exists, and ctx.get('connection') is undefined there.
   try {
     ctx.inject(['connection'], (scope) => {
       const conn = scope.connection;
-      if (conn?.fetch?.register) scope.effect(() => conn.fetch.register(createSentinelRoute(updater, ctx, config, log)), 'upgrade-sentinel: /api/upgrade-sentinel');
+      if (conn?.fetch?.register) scope.effect(() => conn.fetch.register(createSentinelRoute(updater, companion, ctx, config, log)), 'upgrade-sentinel: /api/upgrade-sentinel');
     });
   } catch (e) { log?.warn?.('upgrade-sentinel: connection unavailable — ' + (e?.message || e)); }
   const pm = ctx.get("pluginManager");
@@ -184,18 +186,18 @@ export function apply(ctx, config) {
     }, 4000);
     poll.unref?.();
   } catch {}
-  // Background self-update: check GitHub on startup and every checkIntervalDays.
+  // Background self-update: on startup and every checkIntervalDays, fast-forward the main
+  // Cordis plugin AND the dsh-go companion from GitHub. One repo's failure never blocks the others.
+  const selfUpdaters = [updater, companion].filter(Boolean);
+  async function autoSelfUpdate() {
+    if (config?.autoSelfUpdate === false) return;
+    for (const u of selfUpdaters) {
+      try { const r = await u.check(); if (r.updateAvailable) await u.update(); } catch { /* per-repo isolation */ }
+    }
+  }
   const autoMs = Math.max(6, Number(config?.checkIntervalDays ?? 7)) * 86400e3;
-  const selfTimer = setTimeout(() => {
-    void (async () => {
-      try { const r = await updater.check(); if (r.updateAvailable && config?.autoSelfUpdate !== false) await updater.update(); } catch { /* never throw in timer */ }
-    })();
-  }, 30000);
-  const selfInterval = setInterval(() => {
-    void (async () => {
-      try { const r = await updater.check(); if (r.updateAvailable && config?.autoSelfUpdate !== false) await updater.update(); } catch { /* never throw */ }
-    })();
-  }, autoMs);
+  const selfTimer = setTimeout(() => { void autoSelfUpdate(); }, 30000);
+  const selfInterval = setInterval(() => { void autoSelfUpdate(); }, autoMs);
 
   return () => { clearTimeout(timer); clearInterval(checker); clearTimeout(selfTimer); clearInterval(selfInterval); disposers.forEach((d) => d?.()); };
 }

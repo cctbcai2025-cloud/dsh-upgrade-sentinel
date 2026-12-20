@@ -163,6 +163,7 @@ export function apply(ctx, config) {
     }));
     mk('sentinel_compat_status', 'List plugins in the compatibility layer and with a permanent translation layer, plus pending verification decisions.', () => compatState(config));
     mk('sentinel_batch_upgrade', 'Batch upgrade all profile plugins with compatibility-first ordering (exempt first, no forced restart).', () => batchUpgrade(ctx, config, log));
+    mk('sentinel_auto_fix', 'Run auto-fix: update plugins with new releases, then move remaining abnormal plugins to compat layer.', () => applyPlan({ pm, config, log, runWatchdogFirst: true }));
   } catch { /* tools service unavailable on this host */ }
   // Watch dsh-go request markers (phone capsules -> host actions).
   try {
@@ -172,6 +173,10 @@ export function apply(ctx, config) {
         ['request-translate.json', async () => {
           const st = readState(config) || {}; const pkg = Object.keys(st.compatPending || {})[0] || 'dsh-llm-kilo-gateway';
           return buildTranslation({ ctx, pkg, version: st.plugins?.[pkg] || '1.0.0', manifest: readPluginManifest(pkg), to: st.runtime || '0.3.0-rc.2', config, log });
+        }],
+        ['request-auto-fix.json', async () => {
+          const report = await applyPlan({ pm, config, log, runWatchdogFirst: true });
+          log?.info?.('upgrade-sentinel: auto-fix from dsh-go, ' + report.actions.length + ' action(s)');
         }]]) {
         const fp = join(stDir, file);
         try { if (existsSync(fp)) { unlinkSync(fp); void fn().catch((e) => log?.warn?.('sentinel request ' + file + ': ' + e?.message)); } } catch {}

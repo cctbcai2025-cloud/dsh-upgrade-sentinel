@@ -83,6 +83,27 @@ function createSentinelRoute(updater, ctx, config, log) {
       if (!trusted) return Response.json({ code: 'UI_REQUEST_REJECTED', error: 'Update request verification failed.' }, { status: 403, headers: { 'Cache-Control': 'no-store' } });
       const body = await request.json().catch(() => ({}));
       if (body.action === 'batch-upgrade') { void batchUpgrade(ctx, config, log); return Response.json({ started: true }, { headers: { 'Cache-Control': 'no-store' } }); }
+      if (body.action === 'move-to-compat') {
+        const profile = await (await pm.listBundles()).then((r) => Array.isArray(r) ? r : (r?.entries ?? r?.items ?? []));
+        const moved = [];
+        for (const b of profile) {
+          if (b?.availability !== 'profile' || b.enabled === false) continue;
+          const err = b.error || {};
+          const isAbnormal = err?.code === 'incompatible-version' || err?.code === 'import-failed' || b.fiberPhase !== 'active' || b.error?.incompatible?.length > 0;
+          if (!isAbnormal) continue;
+          const installed = b.version;
+          const runtime = err?.incompatible?.[0]?.runtimeVersion || null;
+          if (!installed || !runtime) continue;
+          try {
+            const gr = await pm.setVersionExemption(`${b.name}@${installed}`, runtime, true, true);
+            if (gr?.application === 'applied' || gr?.application === 'overridden') {
+              moved.push({ pkg: b.name, version: installed, runtime });
+              log?.info?.('upgrade-sentinel: move-to-compat ' + b.name + '@' + installed + ' -> ' + runtime);
+            }
+          } catch (e) { log?.warn?.('upgrade-sentinel: move-to-compat ' + b.name + ': ' + (e?.message || e)); }
+        }
+        return Response.json({ started: true, moved, count: moved.length }, { headers: { 'Cache-Control': 'no-store' } });
+      }
       if (body.action === 'translate') {
         const st = readState(config) || {};
         const runtime = st.runtime || '0.3.0-rc.2';

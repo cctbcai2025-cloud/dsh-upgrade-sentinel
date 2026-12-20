@@ -103,6 +103,70 @@ export async function runGuardian({ ctx, pm, config, log }) {
   return report;
 }
 
+export async function applyPlan({ pm, config, log, runWatchdogFirst = false }) {
+  const report = { at: new Date().toISOString(), actions: [], warnings: [], notes: [] };
+
+  if (runWatchdogFirst) {
+    try {
+      const { runWatchdog } = await import("./watchdog.js");
+      await runWatchdog(config);
+    } catch (e) { report.notes.push(`watchdog pre-check: ${e?.message || e}`); }
+  }
+
+  const plan = readPlan(config);
+  if (!plan || !plan.plugins || Object.keys(plan.plugins).length === 0) {
+    report.notes.push("no usable plan; run watchdog first");
+    return report;
+  }
+
+  // Determine runtime version from bundle errors or watchdog.
+  let runtime = null;
+  try {
+    const listed = await pm.listBundles();
+    const profile = Array.isArray(listed) ? listed : (listed?.entries ?? listed?.items ?? []);
+    for (const b of profile) {
+      const rt = b.error?.incompatible?.[0]?.runtimeVersion;
+      if (rt) { runtime = rt; break; }
+    }
+  } catch {}
+  if (!runtime) {
+    try { const { runtimeVersion } = await import("./watchdog.js"); runtime = runtimeVersion(); } catch { /* unknown */ }
+  }
+
+  let exemptLeft = config?.maxExemptionsPerRun ?? 50;
+  const listed = await pm.listBundles();
+  const profile = Array.isArray(listed) ? listed : (listed?.entries ?? listed?.items ?? []);
+
+  for (const [name, entry] of Object.entries(plan.plugins)) {
+    const b = profile.find((x) => x.name === name);
+    if (!b) continue;
+    const installed = b.version ?? entry.installedVersion;
+    if (entry.plan === "none" || entry.class === "ok") continue;
+
+    if (entry.plan.startsWith("update:")) {
+      const v = entry.plan.slice(7);
+      let r = "skipped";
+      if (config?.autoUpdate !== false) r = await tryUpdate(pm, name, installed, v, report);
+      if (r === "updated") { report.actions.push({ op: "updated", pkg: name, from: installed, to: v }); continue; }
+      if (config?.autoExempt !== false && exemptLeft-- > 0 && await grantExempt(pm, name, installed, runtime, report)) {
+        report.actions.push({ op: "exempted", pkg: name, version: installed, reason: "update failed" });
+        continue;
+      }
+    } else if (entry.plan === "exempt" || entry.class === "compat-layer" || entry.class === "conflict") {
+      if (config?.autoExempt !== false && exemptLeft-- > 0) {
+        const rt = b.error?.incompatible?.[0]?.runtimeVersion || runtime;
+        if (await grantExempt(pm, name, installed, rt, report)) {
+          report.actions.push({ op: "exempted", pkg: name, version: installed, reason: entry.class });
+        }
+      }
+    } else if (entry.plan === "disable" || entry.class === "incompatible") {
+      try { const r = await pm.setBundleEnabled(name, false); if (ok(r)) report.actions.push({ op: "disabled", pkg: name, version: installed }); }
+      catch (e) { report.notes.push(`disable ${name}: ${e?.message || e}`); }
+    }
+  }
+  return report;
+}
+
 async function tryUpdate(pm, pkg, installed, v, report) {
   try { await pm.removeBundle(pkg); } catch (e) { report.notes.push(`remove ${pkg}: ${e?.message || e}`); return "remove-failed"; }
   try {

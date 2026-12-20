@@ -14,7 +14,7 @@ window.__ModuleLoader__.load({
         detail: '操作详情', ready: '准备就绪', fetching: '正在抓取远端…', pulling: '正在更新…', succeeded: '更新完成，请重启 DSH 生效。', failed: '更新失败，请查看详情。', rolledBack: '已回滚到原版本。',
         error: '请求失败', rejected: '更新请求校验失败，请重新载入页面后重试。',
         batch: '一鍵批次升級', batching: '批次升級中…', compat: '相容層狀態', translate: '永久相容層', translating: '正在新增…', compatHint: '遇更新先進相容層，下次重啟再驗證；不需立即重啟。',
-        moveToCompat: '將異常插件移至相容層', moving: '移動中…', movedHint: '已將偵測到的異常插件移至相容層，等待下次重啟驗證。',
+        moveToCompat: '將異常插件移至相容層', moving: '移動中…', movedHint: '已將偵測到的異常插件移至相容層，等待下次重啟驗證。', autoFix: '自動修復異常插件', autoFixing: '自動修復中…', autoFixHint: '先嘗試將有新版本的插件更新，再將仍異常的插件移至相容層；不會立即重啟引擎。',
         inCompat: '使用兼容層的插件', inTrans: '已生成永久兼容層的插件', noPlugins: '無', pending: '待驗證', validated: '已驗證', draft: '待人工審核', from: '起', to: '至', guides: '指南條目',
       },
       en: {
@@ -27,7 +27,7 @@ window.__ModuleLoader__.load({
         detail: 'Details', ready: 'Ready', fetching: 'Fetching remote…', pulling: 'Pulling…', succeeded: 'Updated. Restart DSH to activate.', failed: 'Update failed. See details.', rolledBack: 'Rolled back to the previous version.',
         error: 'Request failed', rejected: 'Update request verification failed. Reload and retry.',
         batch: 'Batch upgrade', batching: 'Upgrading…', compat: 'Compat status', translate: 'Permanent compat', translating: 'Generating…', compatHint: 'Updates enter the compat layer first; verified on next start, no forced restart.',
-        moveToCompat: 'Move abnormal plugins to compat layer', moving: 'Moving…', movedHint: 'Detected abnormal plugins have been moved to the compat layer; verify on next DSH restart.',
+        moveToCompat: 'Move abnormal plugins to compat layer', moving: 'Moving…', movedHint: 'Detected abnormal plugins have been moved to the compat layer; verify on next DSH restart.', autoFix: 'Auto-fix abnormal plugins', autoFixing: 'Auto-fixing…', autoFixHint: 'Updates plugins with new releases first, then moves remaining abnormal plugins to the compat layer; no forced engine restart.',
         inCompat: 'Plugins on the compat layer', inTrans: 'Plugins with a permanent translation layer', noPlugins: 'None', pending: 'pending', validated: 'validated', draft: 'needs review', from: 'from', to: 'to', guides: 'guide items',
       },
     };
@@ -74,6 +74,7 @@ window.__ModuleLoader__.load({
                 h('button', { onClick: () => load('batch-upgrade'), disabled: !!busy }, busy === 'batch-upgrade' ? t('batching') : t('batch')),
                 h('button', { onClick: () => load('translate'), disabled: !!busy }, busy === 'translate' ? t('translating') : t('translate')),
                 h('button', { onClick: () => load('move-to-compat'), disabled: !!busy }, busy === 'move-to-compat' ? t('moving') : t('moveToCompat')),
+                h('button', { onClick: () => load('auto-fix'), disabled: !!busy }, busy === 'auto-fix' ? t('autoFixing') : t('autoFix')),
               ),
             ),
             h('p', null, t('notice')),

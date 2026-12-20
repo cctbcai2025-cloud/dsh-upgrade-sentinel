@@ -1,6 +1,6 @@
 // dsh-upgrade-sentinel entry: applies the plan on every engine start (hot start), and runs the
 // docs/registry watchdog weekly while the engine is alive.
-import { runGuardian } from "./guardian.js";
+import { runGuardian, applyPlan } from "./guardian.js";
 import { runWatchdog } from "./watchdog.js";
 import { readState, readPluginManifest, dshHome, listCompatLayer, listTranslations } from "./lib.js";
 import { createSentinelUpdater } from "./updater.js";
@@ -103,6 +103,10 @@ function createSentinelRoute(updater, ctx, config, log) {
           } catch (e) { log?.warn?.('upgrade-sentinel: move-to-compat ' + b.name + ': ' + (e?.message || e)); }
         }
         return Response.json({ started: true, moved, count: moved.length }, { headers: { 'Cache-Control': 'no-store' } });
+      }
+      if (body.action === 'auto-fix') {
+        const report = await applyPlan({ pm, config, log, runWatchdogFirst: true });
+        return Response.json({ started: true, ...report }, { headers: { 'Cache-Control': 'no-store' } });
       }
       if (body.action === 'translate') {
         const st = readState(config) || {};
